@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DontForget — Revision Tracker</title>
+<style>
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  --primary:      #5B4FE8;
+  --primary-soft: #EDEAFD;
+  --success:      #22C55E;
+  --success-soft: #DCFCE7;
+  --warn:         #F59E0B;
+  --warn-soft:    #FEF3C7;
+  --danger:       #EF4444;
+  --danger-soft:  #FEE2E2;
+  --bg:           #F1F3F9;
+  --surface:      #FFFFFF;
+  --text:         #1E1B4B;
+  --muted:        #6B7280;
+  --border:       #E5E7EB;
+  --nav-h:        68px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+
+/* ── HEADER ─────────────────────────────────── */
+.app-header {
+  background: var(--primary);
+  color: white;
+  padding: 14px 20px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(91,79,232,0.25);
+}
+.app-header h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
+.app-header .subtitle { font-size: 12px; opacity: 0.75; margin-top: 1px; }
+
+/* ── TAB CONTENT ─────────────────────────────── */
+.tab-content {
+  display: none;
+  padding: 16px;
+  padding-bottom: calc(var(--nav-h) + 20px);
+}
+.tab-content.active { display: block; }
+
+/* ── BOTTOM NAV ──────────────────────────────── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  height: var(--nav-h);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+}
+.nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  position: relative;
+  transition: color 0.18s;
+}
+.nav-btn svg { width: 22px; height: 22px; transition: transform 0.15s; }
+.nav-btn.active { color: var(--primary); }
+.nav-btn.active svg { transform: scale(1.1); }
+.nav-badge {
+  position: absolute;
+  top: 7px;
+  right: calc(50% - 20px);
+  background: var(--danger);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  padding: 0 3px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── SECTION TITLE ───────────────────────────── */
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  margin: 18px 0 9px;
+}
+.section-title:first-child { margin-top: 0; }
+
+/* ── TODAY HEADER CARD ───────────────────────── */
+.today-hero {
+  background: linear-gradient(135deg, #5B4FE8 0%, #9B5DE5 100%);
+  border-radius: 18px;
+  padding: 20px;
+  color: white;
+  margin-bottom: 18px;
+}
+.today-hero .date-line { font-size: 12px; opacity: 0.75; margin-bottom: 4px; }
+.today-hero .greeting { font-size: 19px; font-weight: 700; }
+.today-hero .stats { display: flex; gap: 0; margin-top: 16px; }
+.stat-box {
+  flex: 1;
+  text-align: center;
+  border-right: 1px solid rgba(255,255,255,0.2);
+}
+.stat-box:last-child { border-right: none; }
+.stat-num { font-size: 28px; font-weight: 800; line-height: 1; }
+.stat-lbl { font-size: 11px; opacity: 0.7; margin-top: 3px; }
+
+/* ── REVISION CARD ───────────────────────────── */
+.rev-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+  user-select: none;
+}
+.rev-card:active { transform: scale(0.98); box-shadow: none; }
+.rev-card.done { opacity: 0.5; }
+.rev-card.done .rev-name { text-decoration: line-through; }
+
+.topic-dot {
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  border-radius: 50%;
+}
+.rev-info { flex: 1; min-width: 0; }
+.rev-name {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rev-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+}
+.day-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 20px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.day-badge.day7  { background: var(--warn-soft);    color: var(--warn); }
+.day-badge.day14 { background: var(--success-soft); color: var(--success); }
+
+.streak-chip {
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.checkbox {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s;
+  flex-shrink: 0;
+}
+.checkbox.checked {
+  background: var(--success);
+  border-color: var(--success);
+}
+.checkbox.checked::after {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 11px;
+  border: 2.5px solid white;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+/* ── EMPTY STATE ─────────────────────────────── */
+.empty {
+  text-align: center;
+  padding: 44px 24px;
+  color: var(--muted);
+}
+.empty .e-icon { font-size: 48px; margin-bottom: 12px; }
+.empty h3 { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.empty p { font-size: 14px; line-height: 1.55; }
+
+/* ── TOPIC CARD ──────────────────────────────── */
+.topic-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.tc-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tc-bar {
+  width: 5px;
+  min-width: 5px;
+  height: 44px;
+  border-radius: 4px;
+}
+.tc-info { flex: 1; min-width: 0; }
+.tc-name {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tc-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.tc-streak {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--warn);
+  flex-shrink: 0;
+}
+.tc-streak small { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+.tc-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.btn {
+  padding: 11px 16px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.15s, transform 0.1s;
+  font-family: inherit;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--primary); color: white; flex: 1; }
+.btn-primary:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  cursor: default;
+}
+.btn-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  padding: 11px 14px;
+}
+
+/* ── ADD TOPIC BUTTON ────────────────────────── */
+.add-btn {
+  width: 100%;
+  background: var(--surface);
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  padding: 15px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-family: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+.add-btn:active { background: var(--primary-soft); border-color: var(--primary); }
+.add-btn:disabled { color: var(--muted); border-color: var(--border); cursor: default; }
+
+/* ── MODAL ───────────────────────────────────── */
+.overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 200;
+  align-items: flex-end;
+}
+.overlay.open { display: flex; }
+.sheet {
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  padding: 20px 20px calc(env(safe-area-inset-bottom,0px) + 24px);
+  width: 100%;
+  animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+.sheet-handle {
+  width: 36px;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin: -4px auto 18px;
+}
+.sheet-title { font-size: 18px; font-weight: 800; margin-bottom: 16px; }
+.input-field {
+  width: 100%;
+  padding: 13px 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  font-size: 16px;
+  outline: none;
+  font-family: inherit;
+  color: var(--text);
+  margin-bottom: 14px;
+  transition: border-color 0.18s;
+}
+.input-field:focus { border-color: var(--primary); }
+.sheet-actions { display: flex; gap: 10px; }
+
+/* ── CALENDAR ────────────────────────────────── */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 13px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.cal-month-lbl { font-size: 17px; font-weight: 700; }
+.cal-nav {
+  background: var(--bg);
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  transition: background 0.12s;
+}
+.cal-nav:active { background: var(--primary-soft); }
+.cal-grid-wrap {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 12px 6px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.cal-day-names {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 6px;
+}
+.cal-dn {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 3px 0;
+}
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.cal-day {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.12s;
+  position: relative;
+}
+.cal-day:not(.empty):active { background: var(--primary-soft); }
+.cal-day.empty { pointer-events: none; }
+.cal-day-num {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.cal-day.today .cal-day-num {
+  background: var(--primary);
+  color: white;
+  font-weight: 700;
+}
+.cal-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  margin-top: 3px;
+  max-width: 32px;
+}
+.cal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cal-dot.faded { opacity: 0.3; }
+
+/* ── LEGEND ──────────────────────────────────── */
+.legend-card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-top: 12px;
+}
+.legend-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--bg);
+}
+.legend-row:last-child { border-bottom: none; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.legend-name { flex: 1; font-size: 13px; font-weight: 500; }
+.legend-streak { font-size: 12px; color: var(--muted); }
+
+/* ── DAY DETAIL LIST ─────────────────────────── */
+.day-rev-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.day-rev-row:last-child { border-bottom: none; }
+.day-rev-name { flex: 1; font-size: 14px; font-weight: 600; }
+.done-check { color: var(--success); font-size: 15px; margin-left: 4px; }
+
+/* ── TOAST ───────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: calc(var(--nav-h) + 14px);
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: #1E1B4B;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+  z-index: 400;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── ALL-DONE BANNER ─────────────────────────── */
+.all-done {
+  background: linear-gradient(135deg, var(--success) 0%, #16A34A 100%);
+  border-radius: 14px;
+  padding: 20px;
+  color: white;
+  text-align: center;
+  margin-bottom: 12px;
+}
+.all-done .icon { font-size: 36px; margin-bottom: 6px; }
+.all-done h3 { font-size: 17px; font-weight: 700; }
+.all-done p  { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>🧠 DontForget</h1>
+  <div class="subtitle">Spaced Repetition Tracker</div>
+</header>
+
+<!-- TODAY TAB -->
+<section id="tab-today" class="tab-content active">
+  <div id="today-content"></div>
+</section>
+
+<!-- TOPICS TAB -->
+<section id="tab-topics" class="tab-content">
+  <div id="topics-content"></div>
+</section>
+
+<!-- CALENDAR TAB -->
+<section id="tab-calendar" class="tab-content">
+  <div id="calendar-content"></div>
+</section>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="today" onclick="switchTab('today')">
+    <div class="nav-badge" id="today-badge">0</div>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>
+      <polyline points="9,22 9,12 15,12 15,22"/>
+    </svg>
+    Today
+  </button>
+  <button class="nav-btn" data-tab="topics" onclick="switchTab('topics')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M4 19.5A2.5 2.5 0 016.5 17H20"/>
+      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/>
+    </svg>
+    Topics
+  </button>
+  <button class="nav-btn" data-tab="calendar" onclick="switchTab('calendar')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/>
+      <line x1="8"  y1="2" x2="8"  y2="6"/>
+      <line x1="3"  y1="10" x2="21" y2="10"/>
+    </svg>
+    Calendar
+  </button>
+</nav>
+
+<!-- ADD TOPIC MODAL -->
+<div class="overlay" id="add-overlay" onclick="overlayClick(event,'add-overlay',closeAddModal)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Add New Topic</div>
+    <input class="input-field" id="topic-input" type="text"
+           placeholder="e.g. Mathematics, Chapter 5…" maxlength="40"
+           autocomplete="off" autocorrect="off" spellcheck="false">
+    <div class="sheet-actions">
+      <button class="btn btn-primary" style="background:var(--bg);color:var(--muted);flex:0;padding:11px 20px"
+              onclick="closeAddModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="confirmAdd()">Add Topic</button>
+    </div>
+  </div>
+</div>
+
+<!-- DAY DETAIL MODAL -->
+<div class="overlay" id="day-overlay" onclick="overlayClick(event,'day-overlay',closeDayModal)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="day-title"></div>
+    <div id="day-body"></div>
+    <div style="margin-top:16px">
+      <button class="btn btn-primary" style="width:100%" onclick="closeDayModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── CONSTANTS ────────────────────────────────────────────────────────────────
+
+const STORAGE_KEY = 'dontforget_v2';
+const MAX_TOPICS  = 10;
+const COLORS = [
+  '#6C63FF','#FF6B6B','#22C55E','#F59E0B','#3B82F6',
+  '#EC4899','#14B8A6','#F97316','#8B5CF6','#06B6D4'
+];
+const MONTHS_LONG  = ['January','February','March','April','May','June',
+                      'July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun',
+                      'Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS_ABBR    = ['S','M','T','W','T','F','S'];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+
+let data        = { topics: [] };
+let currentTab  = 'today';
+let calYear     = new Date().getFullYear();
+let calMonth    = new Date().getMonth();
+
+// ─── DATE UTILS ───────────────────────────────────────────────────────────────
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' +
+         pad(d.getMonth() + 1) + '-' +
+         pad(d.getDate());
+}
+
+function addDays(dateStr, n) {
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function fmtDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return MONTHS_SHORT[m - 1] + ' ' + d + ', ' + y;
+}
+
+function fmtLong(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const wday = new Date(dateStr + 'T00:00:00')
+    .toLocaleDateString('en-US', { weekday: 'long' });
+  return wday + ', ' + MONTHS_LONG[m - 1] + ' ' + d;
+}
+
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// ─── PERSISTENCE ──────────────────────────────────────────────────────────────
+
+function loadData() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.topics)) data = parsed;
+    }
+  } catch (_) { /* start fresh */ }
+}
+
+function saveData() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (_) {
+    showToast('⚠️ Storage full — data may not save');
+  }
+}
+
+// ─── STREAK / MISSED CHECK ────────────────────────────────────────────────────
+
+function checkMissedRevisions() {
+  const today = todayStr();
+  let changed = false;
+  data.topics.forEach(topic => {
+    let missed = false;
+    topic.sessions.forEach(sess => {
+      sess.revisions.forEach(rev => {
+        if (!rev.completed && addDays(rev.dueDate, 1) < today) missed = true;
+      });
+    });
+    if (missed && topic.streak > 0) {
+      topic.streak = 0;
+      changed = true;
+    }
+  });
+  if (changed) saveData();
+}
+
+// ─── QUERIES ──────────────────────────────────────────────────────────────────
+
+function todayRevisions() {
+  const today = todayStr();
+  const result = [];
+  data.topics.forEach(topic => {
+    topic.sessions.forEach(sess => {
+      sess.revisions.forEach(rev => {
+        if (rev.dueDate === today) result.push({ topic, sess, rev });
+      });
+    });
+  });
+  result.sort((a, b) => {
+    if (a.rev.completed !== b.rev.completed) return a.rev.completed ? 1 : -1;
+    return a.topic.name.localeCompare(b.topic.name);
+  });
+  return result;
+}
+
+function pendingCount() {
+  const today = todayStr();
+  let n = 0;
+  data.topics.forEach(t =>
+    t.sessions.forEach(s =>
+      s.revisions.forEach(r => { if (r.dueDate === today && !r.completed) n++; })
+    )
+  );
+  return n;
+}
+
+function studiedToday(topic) {
+  const today = todayStr();
+  return topic.sessions.some(s => s.studiedOn === today);
+}
+
+// ─── MUTATIONS ────────────────────────────────────────────────────────────────
+
+function doMarkDone(topicId, sessId, type) {
+  const today = todayStr();
+  const topic = data.topics.find(t => t.id === topicId);
+  if (!topic) return;
+  const sess = topic.sessions.find(s => s.id === sessId);
+  if (!sess) return;
+  const rev = sess.revisions.find(r => r.type === type);
+  if (!rev || rev.completed) return;
+
+  rev.completed = true;
+  rev.completedAt = today;
+
+  // Increment streak only if on-time (due today or yesterday = grace)
+  if (rev.dueDate === today || rev.dueDate === addDays(today, -1)) {
+    topic.streak++;
+  }
+
+  saveData();
+  renderAll();
+
+  const allDoneToday = todayRevisions().every(x => x.rev.completed);
+  if (allDoneToday) {
+    showToast('🎉 All done for today!');
+  } else {
+    showToast('✅ Marked complete!');
+  }
+}
+
+function doStudyToday(topicId) {
+  const today = todayStr();
+  const topic = data.topics.find(t => t.id === topicId);
+  if (!topic) return;
+  if (studiedToday(topic)) { showToast('Already logged today!'); return; }
+
+  topic.sessions.push({
+    id: genId(),
+    studiedOn: today,
+    revisions: [
+      { type: 'day1',  dueDate: addDays(today, 1),  completed: false, completedAt: null },
+      { type: 'day7',  dueDate: addDays(today, 7),  completed: false, completedAt: null },
+      { type: 'day14', dueDate: addDays(today, 14), completed: false, completedAt: null }
+    ]
+  });
+  saveData();
+  renderAll();
+  showToast('📚 Logged! Revisions at Day 1, 7 & 14 scheduled.');
+}
+
+function doAddTopic(name) {
+  if (data.topics.length >= MAX_TOPICS) return;
+  name = name.trim();
+  if (!name) return;
+  data.topics.push({
+    id:         genId(),
+    name,
+    colorIndex: data.topics.length % COLORS.length,
+    created:    todayStr(),
+    streak:     0,
+    sessions:   []
+  });
+  saveData();
+  renderAll();
+}
+
+function doDeleteTopic(topicId) {
+  data.topics = data.topics.filter(t => t.id !== topicId);
+  saveData();
+  renderAll();
+}
+
+// ─── RENDER: TODAY ────────────────────────────────────────────────────────────
+
+function renderToday() {
+  const today = todayStr();
+  const dateLabel = fmtLong(today);
+  const revs  = todayRevisions();
+  const pend  = revs.filter(r => !r.rev.completed);
+  const done  = revs.filter(r =>  r.rev.completed);
+
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning! 🌅' : hour < 17 ? 'Good afternoon! ☀️' : 'Good evening! 🌙';
+
+  let html = `
+    <div class="today-hero">
+      <div class="date-line">${dateLabel}</div>
+      <div class="greeting">${greet}</div>
+      <div class="stats">
+        <div class="stat-box"><div class="stat-num">${pend.length}</div><div class="stat-lbl">Due Today</div></div>
+        <div class="stat-box"><div class="stat-num">${done.length}</div><div class="stat-lbl">Completed</div></div>
+        <div class="stat-box"><div class="stat-num">${data.topics.length}</div><div class="stat-lbl">Topics</div></div>
+      </div>
+    </div>`;
+
+  if (revs.length === 0) {
+    html += `<div class="empty">
+      <div class="e-icon">🎯</div>
+      <h3>Nothing due today</h3>
+      <p>Head to <b>Topics</b> to log what you studied today — the app will schedule revisions for Day 1, Day 7, and Day 14.</p>
+    </div>`;
+  } else {
+    if (pend.length === 0 && done.length > 0) {
+      html += `<div class="all-done">
+        <div class="icon">🎉</div>
+        <h3>All done for today!</h3>
+        <p>You completed all ${done.length} revision${done.length > 1 ? 's' : ''}. Keep the streak alive!</p>
+      </div>`;
+    }
+    if (pend.length > 0) {
+      html += `<div class="section-title">Due Today — ${pend.length} remaining</div>`;
+      pend.forEach(x => { html += revCardHTML(x); });
+    }
+    if (done.length > 0) {
+      html += `<div class="section-title">Completed — ${done.length}</div>`;
+      done.forEach(x => { html += revCardHTML(x); });
+    }
+  }
+
+  document.getElementById('today-content').innerHTML = html;
+}
+
+function revCardHTML({ topic, sess, rev }) {
+  const color  = COLORS[topic.colorIndex % COLORS.length];
+  const typeMap = { day1: 'Day 1', day7: 'Day 7', day14: 'Day 14' };
+  const label  = typeMap[rev.type];
+  const cls    = rev.type === 'day7' ? 'day7' : rev.type === 'day14' ? 'day14' : '';
+
+  return `<div class="rev-card${rev.completed ? ' done' : ''}"
+    onclick="doMarkDone('${esc(topic.id)}','${esc(sess.id)}','${rev.type}')">
+    <div class="topic-dot" style="background:${color}"></div>
+    <div class="rev-info">
+      <div class="rev-name">${escHtml(topic.name)}</div>
+      <div class="rev-meta">
+        <span class="day-badge ${cls}">${label}</span>
+        <span class="streak-chip">🔥 ${topic.streak}</span>
+      </div>
+    </div>
+    <div class="checkbox${rev.completed ? ' checked' : ''}"></div>
+  </div>`;
+}
+
+// ─── RENDER: TOPICS ───────────────────────────────────────────────────────────
+
+function renderTopics() {
+  const canAdd = data.topics.length < MAX_TOPICS;
+  let html = `<button class="add-btn" onclick="openAddModal()" ${canAdd ? '' : 'disabled'}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+    </svg>
+    ${canAdd ? 'Add Topic (' + data.topics.length + '/' + MAX_TOPICS + ')' : 'Maximum 10 topics reached'}
+  </button>`;
+
+  if (data.topics.length === 0) {
+    html += `<div class="empty">
+      <div class="e-icon">📚</div>
+      <h3>No topics yet</h3>
+      <p>Add up to 10 topics to track. Each time you study one, tap <b>Study Today</b> to schedule spaced revisions.</p>
+    </div>`;
+  } else {
+    data.topics.forEach(t => { html += topicCardHTML(t); });
+  }
+  document.getElementById('topics-content').innerHTML = html;
+}
+
+function topicCardHTML(topic) {
+  const color    = COLORS[topic.colorIndex % COLORS.length];
+  const studied  = studiedToday(topic);
+  const sessions = topic.sessions.length;
+  // Next revision info
+  const today  = todayStr();
+  let nextInfo = '';
+  let earliest = null;
+  topic.sessions.forEach(s => {
+    s.revisions.forEach(r => {
+      if (!r.completed && (!earliest || r.dueDate < earliest.dueDate)) earliest = r;
+    });
+  });
+  if (earliest) {
+    if (earliest.dueDate === today) {
+      nextInfo = 'Revision due today!';
+    } else if (earliest.dueDate > today) {
+      const diff = Math.round((new Date(earliest.dueDate + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
+      nextInfo = 'Next: ' + (diff === 1 ? 'tomorrow' : 'in ' + diff + ' days');
+    }
+  } else if (sessions > 0) {
+    nextInfo = 'All revisions complete ✓';
+  }
+
+  return `<div class="topic-card">
+    <div class="tc-header">
+      <div class="tc-bar" style="background:${color}"></div>
+      <div class="tc-info">
+        <div class="tc-name">${escHtml(topic.name)}</div>
+        <div class="tc-sub">${sessions} session${sessions !== 1 ? 's' : ''} · ${nextInfo || 'No sessions yet'}</div>
+      </div>
+      <div class="tc-streak">🔥${topic.streak}<small>streak</small></div>
+    </div>
+    <div class="tc-actions">
+      <button class="btn btn-primary" onclick="doStudyToday('${esc(topic.id)}')" ${studied ? 'disabled' : ''}>
+        ${studied ? '✓ Studied Today' : '📖 Study Today'}
+      </button>
+      <button class="btn btn-danger" onclick="confirmDelete('${esc(topic.id)}')">🗑️</button>
+    </div>
+  </div>`;
+}
+
+function confirmDelete(topicId) {
+  const t = data.topics.find(x => x.id === topicId);
+  if (!t) return;
+  if (confirm('Delete "' + t.name + '"?\nAll revision history will be removed.')) {
+    doDeleteTopic(topicId);
+    showToast('🗑️ Topic deleted');
+  }
+}
+
+// ─── RENDER: CALENDAR ────────────────────────────────────────────────────────
+
+function renderCalendar(y, m) {
+  const today = todayStr();
+
+  // Build dot map: dateStr → [{color, topicId, allDone}]
+  // One dot per (topic, date); allDone = false if any rev that day is pending
+  const dotMap     = {};
+  const dotTracker = {};
+
+  data.topics.forEach(topic => {
+    const color = COLORS[topic.colorIndex % COLORS.length];
+    topic.sessions.forEach(sess => {
+      sess.revisions.forEach(rev => {
+        const [ry, rm] = rev.dueDate.split('-').map(Number);
+        if (ry === y && rm === m + 1) {
+          const key = rev.dueDate + '|' + topic.id;
+          if (dotTracker[key] === undefined) {
+            if (!dotMap[rev.dueDate]) dotMap[rev.dueDate] = [];
+            const idx = dotMap[rev.dueDate].length;
+            dotMap[rev.dueDate].push({ color, topicId: topic.id, allDone: rev.completed });
+            dotTracker[key] = { date: rev.dueDate, idx };
+          } else {
+            const { date, idx } = dotTracker[key];
+            if (!rev.completed) dotMap[date][idx].allDone = false;
+          }
+        }
+      });
+    });
+  });
+
+  const firstDay    = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+  let html = `
+    <div class="cal-header">
+      <button class="cal-nav" onclick="prevMonth()">&#8249;</button>
+      <div class="cal-month-lbl">${MONTHS_LONG[m]} ${y}</div>
+      <button class="cal-nav" onclick="nextMonth()">&#8250;</button>
+    </div>
+    <div class="cal-grid-wrap">
+      <div class="cal-day-names">
+        ${DAYS_ABBR.map(d => `<div class="cal-dn">${d}</div>`).join('')}
+      </div>
+      <div class="cal-days">`;
+
+  for (let i = 0; i < firstDay; i++) html += '<div class="cal-day empty"></div>';
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const ds   = y + '-' + pad(m + 1) + '-' + pad(day);
+    const dots = dotMap[ds] || [];
+    const isToday = ds === today;
+    const dotHtml = dots.slice(0, 6).map(d =>
+      `<div class="cal-dot${d.allDone ? ' faded' : ''}" style="background:${d.color}"></div>`
+    ).join('');
+    html += `<div class="cal-day${isToday ? ' today' : ''}" onclick="showDayModal('${ds}')">
+      <div class="cal-day-num">${day}</div>
+      <div class="cal-dots">${dotHtml}</div>
+    </div>`;
+  }
+
+  html += '</div></div>';
+
+  // Legend
+  if (data.topics.length > 0) {
+    html += '<div class="legend-card"><div class="legend-hdr">Topics</div>';
+    data.topics.forEach(t => {
+      const color = COLORS[t.colorIndex % COLORS.length];
+      html += `<div class="legend-row">
+        <div class="legend-dot" style="background:${color}"></div>
+        <div class="legend-name">${escHtml(t.name)}</div>
+        <div class="legend-streak">🔥 ${t.streak}</div>
+      </div>`;
+    });
+    html += '</div>';
+  } else {
+    html += `<div class="empty" style="padding:32px 24px">
+      <div class="e-icon">🗓️</div>
+      <h3>No topics yet</h3>
+      <p>Add topics and study them to see your revision schedule here.</p>
+    </div>`;
+  }
+
+  document.getElementById('calendar-content').innerHTML = html;
+}
+
+function prevMonth() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar(calYear, calMonth);
+}
+function nextMonth() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar(calYear, calMonth);
+}
+
+// ─── DAY MODAL ────────────────────────────────────────────────────────────────
+
+function showDayModal(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  document.getElementById('day-title').textContent =
+    MONTHS_LONG[m - 1] + ' ' + d + ', ' + y;
+
+  const rows = [];
+  data.topics.forEach(topic => {
+    topic.sessions.forEach(sess => {
+      sess.revisions.forEach(rev => {
+        if (rev.dueDate === dateStr) rows.push({ topic, rev });
+      });
+    });
+  });
+
+  if (rows.length === 0) {
+    document.getElementById('day-body').innerHTML =
+      '<p style="color:var(--muted);text-align:center;padding:20px 0">No revisions scheduled.</p>';
+  } else {
+    const typeMap = { day1: 'Day 1', day7: 'Day 7', day14: 'Day 14' };
+    let html = '';
+    rows.forEach(({ topic, rev }) => {
+      const color = COLORS[topic.colorIndex % COLORS.length];
+      const cls   = rev.type === 'day7' ? 'day7' : rev.type === 'day14' ? 'day14' : '';
+      html += `<div class="day-rev-row">
+        <div class="topic-dot" style="background:${color}"></div>
+        <div class="day-rev-name">${escHtml(topic.name)}</div>
+        <span class="day-badge ${cls}">${typeMap[rev.type]}</span>
+        ${rev.completed ? '<span class="done-check">✓</span>' : ''}
+      </div>`;
+    });
+    document.getElementById('day-body').innerHTML = html;
+  }
+  document.getElementById('day-overlay').classList.add('open');
+}
+
+function closeDayModal() {
+  document.getElementById('day-overlay').classList.remove('open');
+}
+
+// ─── ADD TOPIC MODAL ──────────────────────────────────────────────────────────
+
+function openAddModal() {
+  if (data.topics.length >= MAX_TOPICS) return;
+  document.getElementById('topic-input').value = '';
+  document.getElementById('add-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('topic-input').focus(), 120);
+}
+function closeAddModal() {
+  document.getElementById('add-overlay').classList.remove('open');
+}
+function confirmAdd() {
+  const name = document.getElementById('topic-input').value.trim();
+  if (!name) { showToast('Please enter a topic name'); return; }
+  doAddTopic(name);
+  closeAddModal();
+  showToast('✨ Topic added!');
+}
+document.getElementById('topic-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter')  confirmAdd();
+  if (e.key === 'Escape') closeAddModal();
+});
+
+function overlayClick(e, id, closeFn) {
+  if (e.target === document.getElementById(id)) closeFn();
+}
+
+// ─── TAB ROUTING ─────────────────────────────────────────────────────────────
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  document.getElementById('tab-' + tab).classList.add('active');
+  window.scrollTo(0, 0);
+
+  if      (tab === 'today')    renderToday();
+  else if (tab === 'topics')   renderTopics();
+  else if (tab === 'calendar') renderCalendar(calYear, calMonth);
+}
+
+// ─── BADGE ───────────────────────────────────────────────────────────────────
+
+function updateBadge() {
+  const n = pendingCount();
+  const el = document.getElementById('today-badge');
+  el.textContent  = n > 9 ? '9+' : String(n);
+  el.style.display = n > 0 ? 'flex' : 'none';
+}
+
+function renderAll() {
+  updateBadge();
+  if      (currentTab === 'today')    renderToday();
+  else if (currentTab === 'topics')   renderTopics();
+  else if (currentTab === 'calendar') renderCalendar(calYear, calMonth);
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────────────────
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ─── ESCAPE UTILS ────────────────────────────────────────────────────────────
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+function esc(s) { return String(s).replace(/'/g, "\\'"); }
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+
+loadData();
+checkMissedRevisions();
+renderAll();
+</script>
+</body>
+</html>
